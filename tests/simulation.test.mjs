@@ -2,6 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {newAquarium,restoreAquarium,feed,swim,advance,waterChange,upgrade,rinseFilter,plantAquarium,trimPlants,startNursery,welcomeFry,nurseryNeeds,observe,completeProject,projectInfo,milestoneList,comfort,quirk,isDay,addFish} from '../src/simulation.ts';
 const copy=s=>JSON.parse(JSON.stringify(s));
+// The simulation places fish and food with Math.random; a fixed sequence keeps these checks repeatable.
+let seed=0x2545f491;Math.random=()=>{seed=(seed+0x6d2b79f5)>>>0;let t=seed;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296;};
 test('a v1 aquarium migrates without losing fish or plants, and drops Wonder, dreams and claims',()=>{
  const before=newAquarium();before.wonder=137;before.plants=14;before.dreams=2;before.claimed=[0,2];before.fish[0].health=73;
  const old=copy(before);old.version=1;
@@ -15,7 +17,7 @@ test('new progression, juvenile growth and nursery progress survive a save round
 });
 test('food choice changes sinking rate, and reaching the food increases trust',()=>{
  const flakes=newAquarium(),pellets=newAquarium();flakes.fish.forEach(f=>f.hunger=0);pellets.fish.forEach(f=>f.hunger=0);feed(flakes,0,0,'flakes');feed(pellets,0,0,'sinking');swim(flakes,2,0);swim(pellets,2,0);assert.ok(pellets.pellets[0].y<flakes.pellets[0].y-.5);
- const s=newAquarium(),f=s.fish.find(f=>f.type===2);s.fish=[f];f.hunger=.8;s.pellets=[{x:f.x,y:f.y,z:f.z,age:0,kind:'sinking'}];swim(s,.01,0);assert.equal(f.meals,1);assert.equal(f.bond,3);assert.equal(s.pellets.length,0);assert.ok(f.hunger<.8);
+ const s=newAquarium(),f=s.fish.find(f=>f.type===2);s.fish=[f];f.x=0;f.y=4.5;f.z=1.5;f.hunger=.8;s.pellets=[{x:f.x,y:f.y,z:f.z,age:0,kind:'sinking'}];swim(s,.01,0);assert.equal(f.meals,1);assert.equal(f.bond,3);assert.equal(s.pellets.length,0);assert.ok(f.hunger<.8);
 });
 test('the food cap refuses extra portions without advancing meal or project counters',()=>{
  const s=newAquarium();for(let i=0;i<6;i++)assert.ok(feed(s));assert.equal(s.pellets.length,48);const meals=s.counters.meals;assert.equal(feed(s,0,0,'greens'),false);assert.equal(s.counters.meals,meals);
