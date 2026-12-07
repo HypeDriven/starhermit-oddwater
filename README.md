@@ -2,7 +2,7 @@
 
 **[▶ Play Oddwater on StarHermit](https://dashboard.starhermit.com/play/141f9640-ec24-41b9-86b0-0115fd956448)**
 
-A 3D freshwater aquarium game built directly on **StarHermit Engine 1.47.0**. Keep a planted community tank thriving, get to know its residents, grow a nursery, and watch it all through a cinematic camera when you step away.
+A 3D freshwater aquarium game built directly on **StarHermit Engine 1.58.0**. Keep a planted community tank thriving, get to know its residents, grow a nursery, and watch it all through a cinematic camera when you step away.
 
 ## The aquarium
 
@@ -14,7 +14,7 @@ Complete the keeper's journal, welcome new fish groups and add plants as the tan
 
 After 45 seconds without input (or Watch / V) a **cinematic tour** starts (`src/cinematic.ts`, adapted from SimPond's): the HUD fades behind letterbox bars and the camera alternates between the whole tank (push-in, arc, a dolly along the gravel, the end glass, a crane over the surface, light on the water) and its inhabitants (a fish tracked along the glass, the largest school, a cory at gravel level, a shrimp/snail/insect close-up). Every shot is filmed from outside the glass with long lenses, rule-of-thirds framing with lead room, critically damped springs and a dip to black for long moves; High/Ultra add focused depth of field. Any input eases back to the orbit camera.
 
-The scene includes a voxel collision simulation for 3,000 pebbles, swaying translucent leaves, textured driftwood and rocks, and the StarHermit engine’s GPU FFT water, focused caustics, planar reflections, refraction and light shafts on High/Ultra. Fresnel-shaded filter bubbles rise and wobble before sending ripples across the surface.
+The scene includes a voxel collision simulation for 3,000 pebbles, swaying translucent leaves, textured driftwood and rocks, and the StarHermit engine’s GPU FFT water, focused caustics, planar reflections, refraction and light shafts on High/Ultra. On Low and Balanced, built-in materials and a simple animated surface let the aquarium open quickly. Colored fish silhouettes fill the tank while the textured models load.
 
 The tank starts with seven cherry/Amano shrimp, three nerite/ramshorn snails and three small aquatic insects. Their energy, growth and shrimp moult cycles persist alongside the fish. Click them to inspect them. Water changes and clicking empty gravel disturb the substrate.
 
@@ -52,7 +52,7 @@ At 1×, a simulated hour takes 80 seconds. Progress saves every 12 seconds, on c
 
 ## Run with StarHermit
 
-Download the official **1.47.0** developer runtime using the [engine tutorial](https://wiki.starhermit.com/docs/tutorials/starhermit-engine.html). Run these commands from this repository:
+Download the official **1.58.0** developer runtime using the [engine tutorial](https://wiki.starhermit.com/docs/tutorials/starhermit-engine.html). Run these commands from this repository:
 
 ```sh
 starhermit .
@@ -98,7 +98,7 @@ npx --package typescript tsc -p .
 - `starhermit.txt` — engine pin, entry module, capabilities and action bindings.
 - `index.html` and `starhermit-files.json` — official web loader and generated package index.
 
-The nitrogen cycle is a forgiving, accelerated game approximation. Fish use generated textured models; invertebrates are procedural. temperature is maintained at 25 °C by the simulated heater. Progress is stored locally; this build does not provide online multiplayer or cloud saves.
+The nitrogen cycle is a forgiving, accelerated game approximation. Fish use generated textured models; invertebrates are procedural. The simulated heater starts at 25 °C. Choose 23–27 °C in Notebook → Equipment, and check each fish’s preferred temperature in the Field Guide. Progress is stored locally; this build does not provide online multiplayer or cloud saves.
 
 ## Validation
 

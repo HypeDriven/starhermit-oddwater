@@ -34,3 +34,7 @@ export function showCursor(): void {
   }
   setCursor(cursor);
 }
+
+export function hideCursor(): void {
+  setCursor("none");
+}

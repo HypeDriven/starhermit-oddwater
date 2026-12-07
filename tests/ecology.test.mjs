@@ -20,6 +20,13 @@ test('a wafer restores persistent resident energy, which survives reload',()=>{
 test('shrimp moult on simulated time and their recovery changes activity and field notes',()=>{
  const s=settled(),n=s.ecology.colony[0];n.moult=19.9;advance(s,16,1);assert.ok(n.rest>1);assert.equal(s.ecology.moults,1);assert.equal(crewActivity(s,n,true),'Recovering from a moult');assert.equal(noteFor(s,n,true),'moult');const saved=restoreAquarium(copy(s));assert.equal(saved.ecology.colony[0].rest,n.rest);step(s,2);assert.equal(n.rest,0);
 });
+test('a brood waits on ammonia and oxygen, says so, persists the wait, then carries on',()=>{
+ const s=settled();startBrood(s,harmony(s));step(s,2);const h=s.ecology.brood.hours;assert.ok(h>0);
+ s.ammonia=.3;step(s,1);assert.equal(s.ecology.brood.waiting,true);assert.equal(s.ecology.brood.hours,h);assert.ok(s.log.some(l=>/waits on the water/.test(JSON.stringify(l))));
+ const r=restoreAquarium(copy(s));assert.equal(r.ecology.brood.waiting,true);
+ s.ammonia=.01;s.oxygen=5;step(s,1);assert.equal(s.ecology.brood.hours,h);s.oxygen=7.4;step(s,1);assert.equal(s.ecology.brood.waiting,false);assert.ok(s.ecology.brood.hours>h);
+ const old=copy(s);delete old.ecology.brood.waiting;assert.equal(restoreAquarium(old).ecology.brood.waiting,false);
+});
 test('broods require mature moss, reserve capacity, pause in poor water, and produce exactly two young',()=>{
  const s=newAquarium();assert.match(startBrood(s,harmony(s)),/35%/);assert.equal(s.ecology.brood,null);setHabitat(s,0,'moss');s.ecology.habitats[0].maturity=.8;
  assert.match(startBrood(s,harmony(s)),/16 tank hours/);assert.match(startBrood(s,harmony(s)),/already/);s.ammonia=1;advance(s,8,1);assert.equal(s.ecology.brood.hours,0);s.ammonia=.01;step(s,17);assert.equal(s.ecology.brood.ready,true);

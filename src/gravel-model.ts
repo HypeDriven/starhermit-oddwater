@@ -10,14 +10,23 @@ export class VoxelBed {
  private seed=7118;
  private awake=3;
  private random(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296;}
- constructor(count=3000){
+ constructor(count=3000,{startAtRest=false}={}){
   this.next=new Int32Array(count);
   // Interleave grid cells so every visual subset covers the entire bed.
   for(let i=0;i<count;i++){
    const cell=(i*1723)%(60*25),x=cell%60,z=Math.floor(cell/60),layer=Math.floor(i/1500);
-   this.stones.push({x:-6.8+x*.228+(this.random()-.5)*.08,y:.21+layer*.19+this.random()*.08,z:-2.75+z*.228+(this.random()-.5)*.08,vx:0,vy:0,vz:0,r:.058+this.random()*.047,spin:this.random()*6.283});
+   const px=-6.8+x*.228+(this.random()-.5)*.08,spawnY=.21+layer*.19+this.random()*.08;
+   const pz=-2.75+z*.228+(this.random()-.5)*.08,r=.058+this.random()*.047;
+   const below=this.stones[i-1500];
+   const restingY=below?below.y+(below.r+r)/1.5:.13+r*.62;
+   this.stones.push({x:px,y:startAtRest?restingY:spawnY,z:pz,vx:0,vy:0,vz:0,r,spin:this.random()*6.283});
   }
-  for(let i=0;i<90;i++)this.step(1/60);
+  if(!startAtRest){
+   for(let i=0;i<90;i++)this.step(1/60);
+  }else{
+   this.awake=0;
+   this.rebuild();
+  }
  }
  private rebuild(){
   this.occupancy.fill(-1);

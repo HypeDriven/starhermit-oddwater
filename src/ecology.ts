@@ -3,7 +3,7 @@ import type {Aquarium} from './simulation.js';
 export type HabitatKind='bare'|'moss'|'leaves'|'cave';
 export interface Habitat{kind:HabitatKind;maturity:number;}
 export interface Neighbour{id:number;type:number;growth:number;energy:number;moult:number;rest:number;}
-export interface Ecology{habitats:Habitat[];colony:Neighbour[];nextId:number;brood:{hours:number;ready:boolean}|null;born:number;shared:number;moults:number;notes:string[];}
+export interface Ecology{habitats:Habitat[];colony:Neighbour[];nextId:number;brood:{hours:number;ready:boolean;waiting?:boolean}|null;born:number;shared:number;moults:number;notes:string[];}
 export const habitats:Record<HabitatKind,{name:string;detail:string}>={
  bare:{name:'Open gravel',detail:'Open foraging ground. No shelter bonus; no upkeep.'},
  moss:{name:'Moss garden',detail:'Grows into shelter for moulting shrimp and shrimplets. Mature at 35%.'},
@@ -37,7 +37,7 @@ export function restoreEcology(raw:unknown):Ecology{
  e.nextId=Math.max(...e.colony.map(n=>n.id+1),Math.floor(bound(v.nextId,13,0,1e8)));
  for(const key of ['born','shared','moults'] as const)e[key]=Math.floor(bound(v[key],0,0,1e8));
  e.notes=Array.isArray(v.notes)?[...new Set(v.notes.filter(n=>fieldNotes.some(f=>f.id===n)))]:[];
- e.brood=v.brood&&typeof v.brood==='object'?{hours:bound(v.brood.hours,0,0,16),ready:v.brood.ready===true}:null;return e;
+ e.brood=v.brood&&typeof v.brood==='object'?{hours:bound(v.brood.hours,0,0,16),ready:v.brood.ready===true,waiting:v.brood.waiting===true}:null;return e;
 }
 function log(s:Aquarium,text:string){s.log.push({hour:s.hours,text});if(s.log.length>30)s.log.shift();}
 export function setHabitat(s:Aquarium,slot:number,kind:HabitatKind){
@@ -53,6 +53,12 @@ export function broodNeeds(s:Aquarium,quality:number){
  if(!s.ecology.habitats.some(h=>h.kind==='moss'&&h.maturity>=.35))return 'Grow a moss bed to 35% maturity.';
  if(s.oxygen<6||quality<82)return 'Keep oxygen above 6 and harmony at 82%.';
  if(s.ecology.colony.filter(n=>n.type===0).some(n=>n.energy<.5))return 'The cherry shrimp need more energy. Offer a small wafer.';
+ return '';
+}
+export function courtingWait(s:Aquarium,quality:number){
+ if(s.ammonia>.05)return 'ammonia must fall below 0.05.';
+ if(s.oxygen<6)return 'oxygen must recover to 6.';
+ if(quality<82)return 'harmony must recover to 82%.';
  return '';
 }
 export function startBrood(s:Aquarium,quality:number){
@@ -94,6 +100,7 @@ export function advanceEcology(s:Aquarium,h:number,quality:number,day:boolean){
   n.energy=Math.max(.1,Math.min(1,n.energy+h*(food?.012:-.008)));
   if(n.type<2){n.rest=Math.max(0,n.rest-h);n.moult+=h;if(n.moult>=20){n.moult%=20;n.rest=1.5;e.moults++;}if(n.growth<1)n.growth=Math.min(1,n.growth+h*(quality>=80&&n.energy>.4&&cover>.3?.022:.004));}
  }
- if(e.brood&&!e.brood.ready&&!broodNeeds(s,quality)){e.brood.hours=Math.min(16,e.brood.hours+h);if(e.brood.hours>=16){e.brood.ready=true;log(s,'Tiny cherry shrimp are ready to leave their sheltered brood.');}}
+ if(e.brood&&!e.brood.ready){const wait=courtingWait(s,quality);if(wait&&!e.brood.waiting){e.brood.waiting=true;log(s,'The brood waits on the water: '+wait);}else if(!wait&&e.brood.waiting){e.brood.waiting=false;log(s,'The water has recovered; the brood carries on.');}}
+ if(e.brood&&!e.brood.ready&&!e.brood.waiting&&!broodNeeds(s,quality)){e.brood.hours=Math.min(16,e.brood.hours+h);if(e.brood.hours>=16){e.brood.ready=true;log(s,'Tiny cherry shrimp are ready to leave their sheltered brood.');}}
  s.crewEnergy=e.colony.reduce((v,n)=>v+n.energy,0)/Math.max(1,e.colony.length);
 }

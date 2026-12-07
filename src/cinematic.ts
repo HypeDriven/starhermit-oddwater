@@ -51,12 +51,15 @@ const LIFE:LifeShot[]=['chase','school','floor','macro'];
 export interface Subjects{fish:readonly Fish[];residents:readonly Resident[];day:boolean}
 export interface CinematicView{eye:V;look:V;fov:number;focus:number}
 
-class Rng{constructor(public s:number){}next(){this.s=(this.s*1664525+1013904223)>>>0;return this.s/4294967296;}}
+class Rng{s:number;constructor(s:number){this.s=s;}next(){this.s=(this.s*1664525+1013904223)>>>0;return this.s/4294967296;}}
 
-export class Cinematic{
+ export class Cinematic{
  active=false;idle=0;
  /** 0..1: the letterbox bars, the dip to black, the caption and the hint. */
  bars=0;fade=0;caption='';captionAlpha=0;hint=0;
+ /** Called whenever idle/cinematic mode toggles so the host hides/restores the cursor and UI. */
+ onModeChange?:(active:boolean)=>void;
+ get hidesUi(){return this.active;}
  private kind:Kind='wide';private lastTank:Kind|undefined;private lastLife:Kind|undefined;private nextIsLife=false;
  private tankBag:TankShot[]=[];private lifeBag:LifeShot[]=[];
  private clock=0;private side=1;private coin=0;private target=-1;
@@ -76,9 +79,10 @@ export class Cinematic{
   this.rng=new Rng((Math.imul(seed|0,0x9e3779b9)^0x85ebca6b)>>>0||1);for(let i=0;i<6;i++)this.rng.next();
   this.tankBag=[];this.lifeBag=[];this.lastTank=this.lastLife=undefined;this.nextIsLife=false;this.pending=undefined;this.dipping=0;this.fade=0;this.hint=HINT_SECONDS;
   this.clock=SHOT_SECONDS;// choose the first shot on the first update
+  this.onModeChange?.(true);
  }
  /** Leave at once; the caller eases its own camera back from `view()`. */
- exit(){this.active=false;this.fade=0;this.pending=undefined;this.captionAlpha=0;}
+ exit(){const was=this.active;this.active=false;this.fade=0;this.pending=undefined;this.captionAlpha=0;if(was)this.onModeChange?.(false);}
  view():CinematicView{return {eye:{...this.eye},look:{...this.look},fov:this.fov,focus:this.focus};}
 
  private draw<T extends Kind>(bag:T[],all:readonly T[],last:Kind|undefined,ok:(k:T)=>boolean):T|undefined{

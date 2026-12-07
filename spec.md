@@ -4,7 +4,7 @@ A peaceful 3D freshwater aquarium simulator. Tend a planted 180 L community tank
 
 ## Release conventions
 
-The StarHermit listing is named **Oddwater**. `starhermit.txt` pins engine 1.55.0, declares keyboard/gamepad controls, and names `cover.jpg`. The official runtime generates `index.html` and `starhermit-files.json`; never hand-edit the loader. Both browser and native play use the same TypeScript source.
+The StarHermit listing is named **Oddwater**. `starhermit.txt` pins engine 1.58.0, declares keyboard/gamepad controls, and names `cover.jpg`. The official runtime generates `index.html` and `starhermit-files.json`; never hand-edit the loader. Both browser and native play use the same TypeScript source.
 
 - `cover.jpg`: 1200 × 675 landscape library art; the high-resolution original is `coverart.png` (development only).
 - `favicon.svg`, `favicon.png`: a pale lime and cyan fish, aquatic leaves and a gold pearl on deep teal; the generated loader names the raster favicon.
@@ -29,18 +29,20 @@ Plants and fish use custom engine light hooks for subsurface diffusion and thin-
 
 ### Pebble physics
 
-`VoxelBed` simulates 3,000 pebbles under gravity at 60 Hz with a bounded 62 × 12 × 27 voxel broad phase, linked cell occupants, sphere contacts, restitution, friction and tank-floor/wall constraints. Settled beds sleep. Water changes and clicks on empty substrate wake and disturb nearby stones. Graphics tiers change the drawn subset; the same physics bed remains underneath. Invertebrates use its sampled surface height.
+`VoxelBed` simulates up to 3,000 pebbles under gravity at 60 Hz with a bounded 62 × 12 × 27 voxel broad phase, linked cell occupants, sphere contacts, restitution, friction and tank-floor/wall constraints. Settled beds sleep. Water changes and clicks on empty substrate wake and disturb nearby stones. Graphics tiers on the same device change the drawn subset while sharing one physics bed. Invertebrates use its sampled surface height.
 
 ### Graphics budgets
 
-The engine detects hardware, controls render resolution/frame pacing and supplies live Auto adjustments. All levels keep identical aquarium and gravel simulation, residents, care actions and rewards.
+The engine detects hardware, controls render resolution/frame pacing and supplies live Auto adjustments. All levels run the same aquarium simulation, resident behaviors and care actions. Devices capped at Cellular use at most 600 simulated pebbles.
 
 | Tier | Fish triangles per species, at most | Texture side | Gravel drawn | Bubbles | Shadow | Water |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Low | 1,800 | 256 | 600 | 40 | Off | Analytic ripples and Fresnel surface |
-| Balanced | 4,000 | 512 | 1,500 | 85 | 1,024 | Adds finite water optics and 8-step shafts |
+| Low | 1,800 | 256 | 600 | 40 | Off | Built-in materials, lit scenery, animated water and bubbles |
+| Balanced | 4,000 | 512 | 1,500 | 85 | 1,024 | Same water and materials, more gravel and bubbles |
 | High | 8,000 | 768 | 3,000 | 150 | 2,048 | Four 256² FFT cascades / 4 frames; 512² caustics; reflection / 6 frames; 16-step shafts |
 | Ultra | 16,000 | 1,024 | 3,000 | 240 | 4,096 | FFT and reflection / 2 frames; larger reflection; 24-step shafts |
+
+The tank opens with lit scenery and colored fish silhouettes. Model and audio loading run after the first interactive frames, and the textured models replace the silhouettes as they arrive. Low/Balanced use built-in materials without caustic or tissue hooks, and a translucent animated surface without scene-color or depth reads. High/Ultra enable the full water and tissue effects after the opening frames. The action toolbar and notebook respect the runtime’s bottom safe-area inset. On wider compact screens, time controls sit next to the action buttons near the top of the toolbar. Low-capability devices initialize a smaller, already resting gravel bed and simulate it when disturbed.
 
 Actual generated triangle counts and asset hashes are recorded in `assets/fish/models.json`. High/Ultra retain 8/16-sample ambient occlusion and half/full-resolution bloom. Advanced water uses 13 render targets within the engine's 16-target limit. The engine handles anti-aliasing, resolution limits and saved preferences.
 
@@ -66,6 +68,7 @@ The Notebook button / **J** opens four pages: Care, Goals, Guide and Log. Care i
 
 - **Diet and attachment.** Flakes, sinking pellets and algae wafers have different descent rates and feeding preferences. The Place food action / T lets the player target an area of the tank. Correct meals raise individual fish trust; trust reduces stress and draws fish toward the viewing glass. School size, cover, crowding, oxygen and long lighting periods affect comfort. Fish have persistent names and can be renamed in their inspection card.
 - **Equipment and light.** The filter has two upgrades, sponge load and a rinse action that preserves bacteria. The air return has two upgrades, improving oxygen recovery and visibly increasing bubbles. A 6 / 8 / 10 / 12-hour photoperiod drives real daylight, plant growth, algae and rest. The existing lighting button cycles Auto / Moonlight / Daylight as a viewing preview without changing the ecosystem schedule.
+- **Temperature.** The heater defaults to 25 °C for new and existing tanks. Equipment offers targets from 23–27 °C and shows the current water temperature. During simulation time the water approaches the target gradually. A fish outside its Field Guide temperature range loses comfort, and the average penalty affects harmony.
 - **Planting.** Stem maturity follows nutrients and light. At 60% maturity, trimming produces two free cuttings and reduces maturity by 45 percentage points. Planting uses a saved cutting when there is one. Full planting/cutting baskets refuse the action without spending resources.
 - **Nursery.** A complete mature school or adult pair, 11 plants, the first filter upgrade, room for two fish, and 82% harmony unlock a nursery. Eggs appear among the plants. Twelve tank hours of sufficient harmony, oxygen and cover produce two juveniles; adverse conditions pause development. Welcomed juveniles start at 32% growth and grow with care, using scaled versions of the existing species models.
 - **Knowledge and projects.** First observation of each of ten resident species fills the field guide. Eight milestones (complete once their progress reaches the target) and repeating keeper projects add longer goals: varied meals, taking cuttings, sustained harmony and raising juveniles. Completing a project is idempotent; each project records a fresh baseline. A bounded 30-entry tank log records observations, care, upgrades, nursery events and rehoming.
@@ -79,11 +82,22 @@ Wonder, dreams and all purchase prices are removed: fish groups (capacity 35), p
 
 Schools are not in lockstep (after SimPond's `fish::quirk`): from its ID each fish has a steady cruising pace (±8 %, drifting ±5 %), tail-beat rate (±12 %) and school cohesion (±25 %).
 
-**Cinematic tour** (`src/cinematic.ts`): after 45 s (`IDLE_SECONDS`) with no pointer movement, press, wheel, key, touch, action or gamepad input, and with no notebook, help, drag, food placement or rehoming confirmation open, the HUD is replaced by letterbox bars and the camera tours the tank. Shots last 11 s and alternate between a tank shot (slow push-in, arc, dolly along the gravel, through the end glass, crane over the top, light on the surface) and an inhabitant shot (a fish tracked along the glass, weighted toward the larger species; the largest school of four or more; a peppered cory at gravel level; a shrimp, snail or insect close-up, preferring the nerite on the glass), each drawn from a shuffled bag, never twice in a row, skipping shots without a subject. The eye always stays outside the glass. Fish shots trail the fish with lead room on a third, lenses are chosen so the subject keeps its size in frame, and the camera follows on critically damped springs, slower for the first 3 s so each shot eases in; moves over 8 units dip to black for 0.45 s. Captions name the subject (the fish's name and species) with the tank day and time. On tiers with bloom (High/Ultra) thin-lens bokeh focuses on the subject, with a wider aperture for longer lenses. Narrow screens widen the field of view. Reduce motion slows the springs. Any input ends the tour and does nothing else that frame; the camera eases back to the orbit over 1.4 s. The pointer is ignored for 1.5 s after the tour starts so clicking Watch does not end it.
+**Cinematic tour** (`src/cinematic.ts`): after 45 s (`IDLE_SECONDS`) with no pointer movement, press, wheel, key, touch, action or gamepad input, and with no notebook, help, drag, food placement, hardscape drag or confirmation open, all UI/HUD overlays (including bars, captions and hint text) hide and the mouse cursor is hidden via `setCursor("none")` (`hideCursor()`), leaving an unobstructed view while the camera tours the tank. Shots last 11 s and alternate between a tank shot (slow push-in, arc, dolly along the gravel, through the end glass, crane over the top, light on the surface) and an inhabitant shot (a fish tracked along the glass, weighted toward the larger species; the largest school of four or more; a peppered cory at gravel level; a shrimp, snail or insect close-up, preferring the nerite on the glass), each drawn from a shuffled bag, never twice in a row, skipping shots without a subject. The eye always stays outside the glass. Fish shots trail the fish with lead room on a third, lenses are chosen so the subject keeps its size in frame, and the camera follows on critically damped springs, slower for the first 3 s so each shot eases in; moves over 8 units dip to black for 0.45 s. On tiers with bloom (High/Ultra) thin-lens bokeh with near-field gather (`bokeh.nearField`) focuses on the subject, with a wider aperture for longer lenses. Narrow screens widen the field of view. Reduce motion slows the springs. Any input ends the tour, immediately restores the HUD and game cursor (`showCursor()`), and does nothing else that frame; the camera eases back to the orbit over 1.4 s. The pointer is ignored for 1.5 s after the tour starts so clicking Watch does not end it.
+
+## Keeper expansions (1.5)
+
+- **Courting waits on the water.** Both fish nurseries and cherry shrimp broods pause whenever ammonia exceeds 0.05 mg/L, oxygen drops below 6 mg/L, or harmony falls below 82% (and fish nurseries also require 11 plants). Waiting state persists across saves, writes clear entries to the tank log when pausing and resuming, and displays the exact water reason in the notebook.
+- **Movable hardscape.** Driftwood and river stone pieces can be placed, removed (up to 8 pieces) and dragged directly across the gravel bed via Notebook → Habitat → Scape (`Drag pieces in tank`). Placed pieces collide cleanly with fish (`obstacles.ts`), disturb pebbles while dragged, and act as cover that raises fish comfort and draws resting or stressed fish nearby.
+- **Who is comfortable.** Notebook → Care → Comfort sorts every resident fish in the active tank worst-first, naming who is gasping (low oxygen, high ammonia or high nitrite), too cool, too warm, uneasy or fine, with a Visit shortcut for each fish.
+- **Colour washes.** Neon tetras can display a pale or gold colour wash on both placeholder and textured models. Inspecting a pale-wash or gold-wash tetra records it once in the Field Guide and tank log, and displays its wash on its inspection card.
+- **Shared flake rush.** Placing or serving flakes triggers a short cohesive surface rush (`rush`) drawing schooling flake-eaters upward toward the drop spot with light surface ripples; it changes only visible schooling behavior.
+- **Second tank (45 L observation tank).** A 45 L side tank runs with its own independent water chemistry, heater, photoperiod, filter sponge, plants and up to 8 fish. Players switch between the 180 L main tank and 45 L side tank from the HUD. Moving a fish between tanks asks for confirmation in its inspection card and preserves minimum social groups in the main tank.
+- **Optional shrimp hunter.** The dwarf cichlid (*Apistogramma cacatuoides*) is an optional fifth species whose Field Guide entry and neighbour card explain before adding that it hunts shrimp whenever moss cover is below 35% maturity, and that shrimp are not required. Thick moss (35% or higher) shelters the colony.
+- **Named weeks.** Notebook → Goals → Named weeks offers three challenge tanks with set opening constraints (`Heavy bioload`, `Short winter day`, and `Still water`). Each week tracks how many tank hours the water holds its stability goal (6 hours) and records completed weeks across saves while preserving the player's main aquarium in `oddwater-sandbox-v1` so they can return at any time.
 
 ## Packaging and publishing
 
-`npm run package` regenerates the loader and file index. Set `STARHERMIT` to another installed 1.55.0 runtime if needed. Type-check using the runtime's generated declarations and TypeScript 5 or later.
+`npm run package` regenerates the loader and file index. Set `STARHERMIT` to another installed 1.58.0 runtime if needed. Type-check using the runtime's generated declarations and TypeScript 5 or later.
 
 `npm run publish:starhermit` uses `../tools/upload-game.mjs`, the shared uploader, and credentials in `../.env`. It packages exactly the files indexed at a clean Git HEAD, creates the listing once, updates the existing game on subsequent releases, and records its ID, URL, source commit and archive hash in `publication.json`. Development documentation, tools, tests, the original cover and publication receipts stay out of the upload. Never ship credentials.
 
@@ -121,7 +135,7 @@ Version 1.3.1 published from `04ea100`; all 50 hosted runtime files and the libr
 
 ### Display language
 
-Authored UI text, canvas labels, selector options and composed messages resolve through the packaged string catalog. Message keys are stable hashes, so long story passages fit the runtime’s string-key limit. Display translation preserves simulation and protocol values, interpolated player names and entered text. The source English catalog is shipped; additional languages are available only when their entire catalog has validated translations.
+Authored UI text, canvas labels, selector options and composed messages resolve through the packaged string catalog. Message keys are short and stable, so long story passages fit the runtime’s string-key limit. Display translation preserves simulation and protocol values, interpolated player names and entered text. The source English catalog is shipped; additional languages are available only when their entire catalog has validated translations.
 
 The language panel opens with F2, saves the player’s choice and offers Automatic to follow the account or device language. Packaged script fonts apply to both native and browser text.
 
@@ -135,14 +149,14 @@ The string tables include complete regional variants for `en-SG`, `en-HK`, `en-B
 
 <!-- regional-localization:end -->
 
-## Engine 1.55.0
+## Engine 1.58.0
 
-Browser play uses the WebGPU-only StarHermit 1.55.0 web runtime. Automatic ray-traced shadows are enabled on supported Vulkan devices, with mapped-shadow fallbacks elsewhere. Packaging creates block-compressed runtime textures and compressed glTF copies, retaining original image fallbacks.
+Browser play uses the StarHermit 1.58.0 web runtime. The game uses the engine’s Auto and Custom graphics settings. The runtime reserves the scene-color copy for the aquarium’s water shaders before allocating cached shadows. Automatic ray-traced shadows are enabled on supported Vulkan devices, with mapped-shadow fallbacks elsewhere. Packaging creates block-compressed runtime textures and compressed glTF copies, retaining original image fallbacks.
 
 Browser rendering uses the engine's asynchronous pipeline creation so newly encountered materials do not stall the page. Native play retains the engine's synchronous pipeline behavior.
 
-Higher graphics tiers use native per-object motion blur for moving pieces and effects. Camera motion stays sharp, lower tiers omit the effect, and the runtime's Motion blur and Reduce motion preferences remain authoritative.
+Higher graphics tiers use native per-object motion blur for moving pieces and effects, with hooked `vertex_previous` tail-bend motion vectors on fish models. Camera motion stays sharp, lower tiers omit the effect, and the runtime's Motion blur and Reduce motion preferences remain authoritative. High and Ultra cinematic depth of field enables near-field bokeh (`bokeh.nearField`) so foreground plants and passing fish defocus smoothly over focused subjects, and directional light shadows use contact-hardening PCSS penumbra (`shadow.penumbra`).
 
 On engine 1.53.0 and later, browser play through WebGL 2 compiles a frame's shader programs together and holds that frame until they are linked, blends skinned meshes in one pass, reuses the window pass's depth, and uses a hardware WebGL 2 context when WebGPU's adapter is software.
 
-On engine 1.55.0 (host API minor 55), slow devices get the engine's resolution and quality budget at the lowest graphics levels.
+With host API minor 58, Auto graphics uses the engine’s device resolution and quality budgets.

@@ -15,3 +15,14 @@ test('a local water disturbance moves nearby stones and wakes a sleeping bed',()
 test('the collision lattice contains each pebble after settling',()=>{
  const bed=new VoxelBed(800);const heads=[...bed.occupancy].filter(i=>i>=0);assert.ok(heads.length>400);assert.ok(heads.every(i=>i<bed.stones.length));
 });
+test('a pre-positioned tablet bed starts asleep and still responds to water movement',()=>{
+ const bed=new VoxelBed(600,{startAtRest:true});
+ assert.equal(bed.stones.length,600);
+ assert.equal(bed.step(1/60),false);
+ const stone=bed.stones[40];
+ const y=stone.y;
+ assert.ok(bed.heightAt(stone.x,stone.z)>y);
+ bed.disturb(stone.x,stone.z,1,1);
+ assert.equal(bed.step(1/60),true);
+ assert.ok(stone.y>y);
+});

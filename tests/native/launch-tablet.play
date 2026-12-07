@@ -1,0 +1,15 @@
+# viewport 600x1000@2
+until 120 ODDWATER
+save tablet-first-tank
+touch =20×
+touch Notebook
+expect THE KEEPER’S NOTEBOOK
+touch Equipment
+expect Heater · 25 °C
+touch =23 °C
+frames 180
+expect Heater · 23 °C
+save tablet-cooling
+touch Guide
+expect 23–26 °C
+save tablet-guide

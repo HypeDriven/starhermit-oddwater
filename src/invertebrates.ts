@@ -4,12 +4,12 @@ import {neighbours,crewActivity,habitatPositions} from './ecology.js';
 import {isDay} from './simulation.js';
 import type {Neighbour} from './ecology.js';
 import type {Aquarium} from './simulation.js';
-import {submergedHooks} from './water/aquarium.js';
+import {setSubmergedMaterial} from './water/aquarium.js';
 import {leafScattering,invertebrateThickness,cherryScattering,amanoScattering} from './tissue.js';
 import {Snail} from './snails.js';
 const sphere=new SphereGeometry(1,14,10);
 const eye=new MeshStandardMaterial({color:0x121a16,roughness:.15});
-function mat(color:number,roughness=.4,opacity=1,scattering=leafScattering){const m=new MeshStandardMaterial({color,roughness,metalness:.02,transparent:opacity<1,opacity,side:DoubleSide});m.hooks=submergedHooks({vertex:invertebrateThickness,light:scattering});return m;}
+function mat(color:number,roughness=.4,opacity=1,scattering=leafScattering){const m=new MeshStandardMaterial({color,roughness,metalness:.02,transparent:opacity<1,opacity,side:DoubleSide});setSubmergedMaterial(m,{vertex:invertebrateThickness,light:scattering});return m;}
 const red=mat(0xc63c2b,.35,.82,cherryScattering),amber=mat(0xb7c9a2,.26,.65,amanoScattering),nymph=mat(0x7a8a51,.74);
 function part(parent:Group,material:MeshStandardMaterial,x:number,y:number,z:number,sx:number,sy:number,sz:number){const m=new Mesh(sphere,material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;m.receiveShadow=true;if(material.transparent)m.renderOrder=28;parent.add(m);return m;}
 function thicknessAttribute(geometry:BufferGeometry,diameter:number){const count=geometry.getAttribute('position')!.count,values=new Float32Array(count*4);for(let i=0;i<count;i++)values[i*4]=diameter;geometry.setAttribute('custom',new Float32BufferAttribute(values,4));return geometry;}

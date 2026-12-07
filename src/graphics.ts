@@ -6,3 +6,7 @@ export const budgets = {
  high: { gravel: 3000, bubbles: 36, shadow: 2048, aoSamples: 8, aoResolution: .5, bloom: .5 },
  ultra: { gravel: 3000, bubbles: 48, shadow: 4096, aoSamples: 16, aoResolution: .75, bloom: 1 },
 } satisfies Record<QualityTier, object>;
+
+export function usesDetailedMaterials(quality:QualityTier){
+ return quality==='high'||quality==='ultra';
+}

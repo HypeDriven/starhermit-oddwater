@@ -76,6 +76,12 @@ try{
   await page.screenshot({path:join(shots,`${name}-habitat-notes.png`),timeout:60000});
   for(const label of ['Goals','Guide','Log']){
    await clickButton(label);
+   if(label==='Guide'){
+    const guide=page.locator('#starhermit-access');
+    for(const text of ['Neon tetra','Bottom forager; offer sinking pellets.','Temperature · 23–26 °C']){
+     await guide.getByText(text,{exact:true}).waitFor({state:'attached',timeout:10000});
+    }
+   }
    await page.screenshot({path:join(shots,`${name}-notebook-${label.toLowerCase()}.png`),timeout:60000});
   }
   const state=await page.evaluate(()=>document.documentElement.dataset.starhermit);

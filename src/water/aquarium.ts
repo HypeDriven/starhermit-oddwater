@@ -3,15 +3,15 @@
 // Finite tank optics and source ripples replace the open-ocean shoreline.
 import {frame} from 'starhermit:engine';
 import type {QualityTier} from 'starhermit:engine';
-import {BoxGeometry,PlaneGeometry,SphereGeometry,Mesh,InstancedMesh,ShaderMaterial,Group,DoubleSide,BackSide,Vector3,Vector4,Matrix4,Quaternion,DataTexture,FloatType,RGBAFormat,renderer,scene} from 'starhermit:scene';
-import type {PerspectiveCamera,MaterialHooks,Texture} from 'starhermit:scene';
-import {OceanSim,defaultOceanParams,oceanSampleWgsl,N} from './ocean-sim.js';
+import {usesDetailedMaterials} from '../graphics.js';
+import {BoxGeometry,PlaneGeometry,SphereGeometry,Mesh,InstancedMesh,ShaderMaterial,MeshBasicMaterial,Group,DoubleSide,BackSide,Vector3,Vector4,Matrix4,Quaternion,DataTexture,FloatType,RGBAFormat,renderer,scene} from 'starhermit:scene';
+import type {PerspectiveCamera,Material,MaterialHooks,Texture} from 'starhermit:scene';
+import {OceanSim,defaultOceanParams,oceanSampleWgsl} from './ocean-sim.js';
 import {WaveCaustics,CAUSTICS_WGSL} from './caustics.js';
 import {PlanarReflection} from './reflection.js';
 export const waterTime={value:0};
 const sunDirection=new Vector3(-3,11,6).normalize();
 const white=new DataTexture(new Float32Array([1,1,1,1]),1,1,RGBAFormat,FloatType);white.needsUpdate=true;
-const zero=new DataTexture(new Float32Array(N*N*4*4),N,N*4,RGBAFormat,FloatType);zero.needsUpdate=true;
 const causticUniform={value:white as Texture};
 const sunlight={value:1};
 // Material light hooks attach this to gravel, wood, rocks, leaves and fish.
@@ -25,9 +25,33 @@ fn light(l: Light) -> Light {
 }`;
 export const causticUniforms={caustics:causticUniform,waterSun:{value:sunDirection},daylight:sunlight};
 // Compose caustics with another light hook without duplicating its entry point.
-export function submergedHooks(hooks:MaterialHooks={}):MaterialHooks{
+function submergedHooks(hooks:MaterialHooks):MaterialHooks{
  const light=hooks.light;
  return {...hooks,uniforms:{...hooks.uniforms,...causticUniforms},light:light?causticLight.replace('fn light(l: Light)','fn caustic_light(l: Light)')+'\n'+light.replace('return o;','return caustic_light(o);'):causticLight};
+}
+const detailedHooks=new WeakMap<Material,MaterialHooks>();
+let detailedMaterials=false;
+
+export function setSubmergedMaterial(material:Material,hooks:MaterialHooks={}){
+ const detailed=submergedHooks(hooks);
+ detailedHooks.set(material,detailed);
+ if(detailedMaterials)material.hooks=detailed;
+}
+
+export function updateSubmergedMaterials(quality:QualityTier){
+ const detailed=usesDetailedMaterials(quality);
+ if(detailedMaterials===detailed)return;
+ detailedMaterials=detailed;
+ const updated=new Set<Material>();
+ scene.traverse(object=>{
+  if(!(object instanceof Mesh))return;
+  for(const material of Array.isArray(object.material)?object.material:[object.material]){
+   const hooks=detailedHooks.get(material);
+   if(!hooks||updated.has(material))continue;
+   material.hooks=detailed?hooks:null;
+   updated.add(material);
+  }
+ });
 }
 const common=`
 fn ripple(p: vec2f) -> f32 {
@@ -113,34 +137,78 @@ fn fragment(f: Fragment) -> vec4f {
  return vec4f(color,0.76+alpha);
 }`;
 export class AquariumWater{
- readonly group=new Group();readonly surface:Mesh;readonly bubbles:InstancedMesh;readonly volume:Mesh;
- private sim:OceanSim|undefined;private caustics:WaveCaustics|undefined;private reflection:PlanarReflection|undefined;
- private readonly forward=new Vector3();private readonly ripples=Array.from({length:8},()=>new Vector4(0,0,-100,0));private rippleIndex=0;
- private readonly material:ShaderMaterial;private readonly volumeMaterial:ShaderMaterial;
- private readonly matrix=new Matrix4();private readonly rotation=new Quaternion();private readonly position=new Vector3();private readonly scale=new Vector3();private lastTime=0;
- private readonly mirrorMatrix=new Matrix4();private quality:QualityTier='low';private pulse=0;
+ readonly group=new Group();
+ private readonly surface:Mesh;
+ private readonly bubbles:InstancedMesh;
+ private readonly liteSurface=new PlaneGeometry(14,6);
+ private readonly liteWater=new MeshBasicMaterial({color:0x68bda6,transparent:true,opacity:.22,side:DoubleSide,depthWrite:false});
+ private readonly liteBubbles=new MeshBasicMaterial({color:0xa6e6ea,transparent:true,opacity:.58,depthWrite:false});
+ private advanced:{surface:PlaneGeometry;water:ShaderMaterial;bubbles:ShaderMaterial;volume:Mesh;volumeMaterial:ShaderMaterial;sim:OceanSim;caustics:WaveCaustics;reflection:PlanarReflection}|undefined;
+ private readonly forward=new Vector3();
+ private readonly ripples=Array.from({length:8},()=>new Vector4(0,0,-100,0));
+ private rippleIndex=0;
+ private readonly matrix=new Matrix4();
+ private readonly rotation=new Quaternion();
+ private readonly position=new Vector3();
+ private readonly scale=new Vector3();
+ private lastTime=0;
+ private readonly mirrorMatrix=new Matrix4();
+ private quality:QualityTier='low';
+ private pulse=0;
+
  constructor(){
-  this.material=new ShaderMaterial({uniforms:{time:waterTime,ripples:{value:this.ripples},displacement:{value:zero},fft:{value:0},behind:{value:renderer.sceneColor??white},depth:{value:renderer.sceneDepth??white},reflection:{value:white},reflectionMatrix:{value:this.mirrorMatrix},reflectOn:{value:0},sun:{value:sunDirection},daylight:sunlight,forward:{value:this.forward}},vertexShader:surfaceVertex,fragmentShader:surfaceFragment,transparent:true,side:DoubleSide,depthWrite:false});
-  const geometry=new PlaneGeometry(14,6,112,48);geometry.rotateX(-Math.PI/2);
-  this.surface=new Mesh(geometry,this.material);this.surface.position.y=5.87;this.surface.renderOrder=20;this.group.add(this.surface);
-  const bubblesMat=new ShaderMaterial({vertexShader:bubbleVertex,fragmentShader:bubbleFragment,transparent:true,depthWrite:false,side:DoubleSide});
-  this.bubbles=new InstancedMesh(new SphereGeometry(1,14,10),bubblesMat,240);this.bubbles.frustumCulled=false;this.bubbles.renderOrder=30;this.group.add(this.bubbles);
-  this.volumeMaterial=new ShaderMaterial({uniforms:{behind:{value:renderer.sceneColor??white},depth:{value:renderer.sceneDepth??white},forward:{value:this.forward},sun:{value:sunDirection},time:waterTime,steps:{value:12},daylight:sunlight},fragmentShader:volumeFragment,side:BackSide,transparent:true,depthWrite:false,depthTest:false});
-  this.volume=new Mesh(new BoxGeometry(14,5.73,6),this.volumeMaterial);this.volume.position.y=3.005;this.volume.renderOrder=25;this.volume.frustumCulled=false;this.group.add(this.volume);
+  this.liteSurface.rotateX(-Math.PI/2);
+  this.surface=new Mesh(this.liteSurface,this.liteWater);
+  this.surface.position.y=5.87;
+  this.surface.renderOrder=20;
+  this.bubbles=new InstancedMesh(new SphereGeometry(1,12,8),this.liteBubbles,240);
+  this.bubbles.frustumCulled=false;
+  this.bubbles.renderOrder=30;
+  this.group.add(this.surface,this.bubbles);
   scene.add(this.group);
  }
- ripple(x:number,z:number,strength=.06){this.ripples[this.rippleIndex]!.set(x,z,waterTime.value,strength);this.rippleIndex=(this.rippleIndex+1)%8;this.pulse=1;}
+
+ private makeDetailedWater(){
+  const params=defaultOceanParams();
+  params.windSpeed=2.2;params.fetchKm=.3;params.waveScale=.28;params.swellScale=0;params.capillaryFade=.012;params.choppiness=.25;
+  const sim=new OceanSim(params,7117),caustics=new WaveCaustics(sim.slope[2]!);
+  const reflection=new PlanarReflection(.35);
+  causticUniform.value=caustics.texture;
+  const water=new ShaderMaterial({uniforms:{time:waterTime,ripples:{value:this.ripples},displacement:{value:sim.displacement},fft:{value:1},behind:{value:renderer.sceneColor??white},depth:{value:renderer.sceneDepth??white},reflection:{value:white},reflectionMatrix:{value:this.mirrorMatrix},reflectOn:{value:1},sun:{value:sunDirection},daylight:sunlight,forward:{value:this.forward}},vertexShader:surfaceVertex,fragmentShader:surfaceFragment,transparent:true,side:DoubleSide,depthWrite:false});
+  const surface=new PlaneGeometry(14,6,112,48);
+  surface.rotateX(-Math.PI/2);
+  const bubbles=new ShaderMaterial({vertexShader:bubbleVertex,fragmentShader:bubbleFragment,transparent:true,depthWrite:false,side:DoubleSide});
+  const volumeMaterial=new ShaderMaterial({uniforms:{behind:{value:renderer.sceneColor??white},depth:{value:renderer.sceneDepth??white},forward:{value:this.forward},sun:{value:sunDirection},time:waterTime,steps:{value:16},daylight:sunlight},fragmentShader:volumeFragment,side:BackSide,transparent:true,depthWrite:false,depthTest:false});
+  const volume=new Mesh(new BoxGeometry(14,5.73,6),volumeMaterial);
+  volume.position.y=3.005;
+  volume.renderOrder=25;
+  volume.frustumCulled=false;
+  this.group.add(volume);
+  return {surface,water,bubbles,volume,volumeMaterial,sim,caustics,reflection};
+ }
+
+ ripple(x:number,z:number,strength=.06){
+  this.ripples[this.rippleIndex]!.set(x,z,waterTime.value,strength);
+  this.rippleIndex=(this.rippleIndex+1)%this.ripples.length;
+  this.pulse=Math.max(this.pulse,Math.min(1,strength*12));
+ }
+
  setQuality(quality:QualityTier){
-  this.quality=quality;this.bubbles.count={low:40,balanced:85,high:150,ultra:240}[quality];
-  this.volumeMaterial.uniforms.steps!.value={low:4,balanced:8,high:16,ultra:24}[quality];
-  this.volume.visible=quality!=='low';
-  if((quality==='high'||quality==='ultra')&&!this.sim){
-   const p=defaultOceanParams();p.windSpeed=2.2;p.fetchKm=.3;p.waveScale=.28;p.swellScale=0;p.capillaryFade=.012;p.choppiness=.25;
-   this.sim=new OceanSim(p,7117);this.caustics=new WaveCaustics(this.sim.slope[2]!);this.reflection=new PlanarReflection(quality==='ultra'?.65:.35);
-   causticUniform.value=this.caustics.texture;
+  this.quality=quality;
+  if(usesDetailedMaterials(quality)){
+   const view=this.advanced??=this.makeDetailedWater();
+   view.volume.visible=true;
+   view.volumeMaterial.uniforms.steps!.value=quality==='ultra'?24:16;
+   view.reflection.scale=quality==='ultra'?.65:.35;
+   this.surface.geometry=view.surface;
+   this.surface.material=view.water;
+   this.bubbles.material=view.bubbles;
+  }else{
+   if(this.advanced)this.advanced.volume.visible=false;
+   this.surface.geometry=this.liteSurface;
+   this.surface.material=this.liteWater;
+   this.bubbles.material=this.liteBubbles;
   }
-  this.material.uniforms.fft!.value=quality==='low'||quality==='balanced'?0:1;
-  this.material.uniforms.reflectOn!.value=quality==='low'||quality==='balanced'?0:1;
  }
  update(time:number,camera:PerspectiveCamera,daylight:boolean,airLevel=0){
   const dt=Math.max(0,Math.min(.1,time-this.lastTime));this.lastTime=time;waterTime.value=time;sunlight.value=daylight?1:.12;camera.getWorldDirection(this.forward);
@@ -157,16 +225,25 @@ export class AquariumWater{
    if(age>4.96&&i%8===0&&frame().frame%10===0)this.ripple(this.position.x,this.position.z,.009);
   }
   this.bubbles.instanceMatrix.needsUpdate=true;
-  const advanced=this.quality==='high'||this.quality==='ultra';
-  if(advanced&&this.sim&&this.caustics&&this.reflection){
-   const stride=this.quality==='ultra'?2:4;
-   if(frame().frame%stride===0||frame().frame===1){this.sim.update(dt*stride);this.caustics.update(sunDirection);this.material.uniforms.displacement!.value=this.sim.displacement;}
-   if(frame().frame%(this.quality==='ultra'?2:6)===0||frame().frame===1){
-    this.reflection.setSize(frame().width,frame().height);
-    this.group.visible=false;this.reflection.render(scene,camera);this.group.visible=true;
-    this.material.uniforms.reflection!.value=this.reflection.target.texture;
-    this.mirrorMatrix.copy(this.reflection.textureMatrix);
-   }
+  if(!usesDetailedMaterials(this.quality)||!this.advanced){
+   this.surface.position.y=5.87+Math.sin(time*1.8)*.014;
+   this.liteWater.opacity=(daylight?.22:.10)+this.pulse*.055;
+   return;
+  }
+  this.surface.position.y=5.87;
+  const {sim,caustics,reflection,water}=this.advanced;
+  const stride=this.quality==='ultra'?2:4;
+  if(frame().frame%stride===0){
+   sim.update(dt*stride);
+   caustics.update(sunDirection);
+   water.uniforms.displacement!.value=sim.displacement;
+  }
+  if(frame().frame%(this.quality==='ultra'?2:6)===0){
+   reflection.setSize(frame().width,frame().height);
+   this.group.visible=false;
+   try{reflection.render(scene,camera);}finally{this.group.visible=true;}
+   water.uniforms.reflection!.value=reflection.target.texture;
+   this.mirrorMatrix.copy(reflection.textureMatrix);
   }
  }
 }

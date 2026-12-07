@@ -7,6 +7,16 @@ export interface Rock {x:number;y:number;z:number;r:[number,number,number];rot:[
 export interface Branch {a:[number,number,number];b:[number,number,number];ra:number;rb:number}
 /** An axis-aligned box (the sponge filter). */
 export interface Box {x:number;y:number;z:number;hx:number;hy:number;hz:number}
+/** A movable hardscape piece placed on the gravel bed. */
+export type HardscapeKind='stone'|'driftwood';
+export interface HardscapePiece {id:number;kind:HardscapeKind;x:number;z:number;rot:number}
+export function defaultHardscape():HardscapePiece[]{
+ return [
+  {id:1,kind:'stone',x:-3.1,z:1.35,rot:.4},
+  {id:2,kind:'driftwood',x:1.9,z:1.3,rot:-.35},
+  {id:3,kind:'stone',x:3.7,z:.85,rot:1.1},
+ ];
+}
 
 const hash=(n:number)=>{const v=Math.sin(n*12.9898+4.1414)*43758.5453;return v-Math.floor(v);};
 /** The rock mesh's noise pushes its surface out to about this share of the radii. */
@@ -36,7 +46,7 @@ const rockFrames=rocks.map(r=>rotation(r.rot));
 /** How far point p is inside a solid (negative: outside by that much, roughly) and the outward
  * direction, for a sphere of radius `pad` around p. Undefined when clear of everything. */
 export interface Contact{depth:number;nx:number;ny:number;nz:number}
-export function contact(px:number,py:number,pz:number,pad:number,filter:number):Contact|undefined{
+export function contact(px:number,py:number,pz:number,pad:number,filter:number,hardscape?:readonly HardscapePiece[]):Contact|undefined{
  let best:Contact|undefined;
  const keep=(depth:number,nx:number,ny:number,nz:number)=>{if(depth>0&&(!best||depth>best.depth)){const l=Math.hypot(nx,ny,nz)||1;best={depth,nx:nx/l,ny:ny/l,nz:nz/l};}};
  for(let i=0;i<rocks.length;i++){
@@ -59,5 +69,24 @@ export function contact(px:number,py:number,pz:number,pad:number,filter:number):
  }
  const f=filterBox(filter),qx=Math.abs(px-f.x)-f.hx-pad,qy=Math.abs(py-f.y)-f.hy-pad,qz=Math.abs(pz-f.z)-f.hz-pad;
  if(qx<0&&qy<0&&qz<0){if(qx>=qy&&qx>=qz)keep(-qx,Math.sign(px-f.x),0,0);else if(qy>=qz)keep(-qy,0,Math.sign(py-f.y),0);else keep(-qz,0,0,Math.sign(pz-f.z));}
+ if(hardscape){
+  for(const piece of hardscape){
+   if(piece.kind==='stone'){
+    const dx=px-piece.x,dy=py-.38,dz=pz-piece.z;
+    const ax=.48+pad,ay=.34+pad,az=.42+pad;
+    const k=Math.hypot(dx/ax,dy/ay,dz/az);
+    if(k<1)keep((1-k)*Math.min(ax,ay,az),k<1e-4?0:dx/(ax*ax),k<1e-4?1:dy/(ay*ay),k<1e-4?0:dz/(az*az));
+   }else{
+    const c=Math.cos(piece.rot),s=Math.sin(piece.rot);
+    const ax0=piece.x-c*.62,ay0=.24,az0=piece.z-s*.62;
+    const bx0=piece.x+c*.62,by0=.54,bz0=piece.z+s*.62;
+    const ex=bx0-ax0,ey=by0-ay0,ez=bz0-az0,len2=ex*ex+ey*ey+ez*ez;
+    const t=Math.max(0,Math.min(1,((px-ax0)*ex+(py-ay0)*ey+(pz-az0)*ez)/len2));
+    const cx=ax0+ex*t,cy=ay0+ey*t,cz=az0+ez*t,dx=px-cx,dy=py-cy,dz=pz-cz,d=Math.hypot(dx,dy,dz);
+    const rad=.16-.06*t+pad;
+    if(d<rad)keep(rad-d,d>1e-4?dx:0,d>1e-4?dy:1,d>1e-4?dz:0);
+   }
+  }
+ }
  return best;
 }

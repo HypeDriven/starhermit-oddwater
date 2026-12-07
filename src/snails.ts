@@ -12,7 +12,7 @@
 // uv = (log growth, distance round the outline). Body attributes: custom = (part: 0 foot, 1 head,
 // 2 tentacle, 3 eye; along the body or tentacle 0..1; side -1..1; local diameter).
 import {Group,Mesh,BufferGeometry,Float32BufferAttribute,MeshStandardMaterial,DoubleSide,Vector3,Vector4,Matrix4,Color} from 'starhermit:scene';
-import {submergedHooks} from './water/aquarium.js';
+import {setSubmergedMaterial} from './water/aquarium.js';
 import {snailScattering,shellScattering} from './tissue.js';
 
 export type SnailKind='nerite'|'ramshorn';
@@ -392,7 +392,7 @@ export class Snail {
   const p=SHELLS[kind];
   const shell=new MeshStandardMaterial({color:linear(p.color),roughness:.5,metalness:0,side:DoubleSide});
   const pc=linear(p.pattern);
-  shell.hooks=submergedHooks({uniforms:{
+  setSubmergedMaterial(shell,{uniforms:{
    shellWall:{value:this.geo.wallScale},
    shellPaint1:{value:new Vector4(pc.r,pc.g,pc.b,p.flames)},
    shellPaint2:{value:new Vector4(p.flameN,p.bands,p.bandN,p.mottle)},
@@ -400,7 +400,7 @@ export class Snail {
   },vertex:SHELL_VERTEX,surface:SHELL_SURFACE,light:shellScattering});
   const body=new MeshStandardMaterial({color:linear(p.body),roughness:.36,metalness:0});
   this.shape=new Vector4(this.geo.zc+.05,this.geo.head,this.geo.zc,this.geo.footY);
-  body.hooks=submergedHooks({uniforms:{snailMotion:{value:this.motion},snailPose:{value:this.pose},snailShape:{value:this.shape},snailSkin:{value:new Vector4(kind==='nerite'?.35:.22,this.geo.footW,0,0)}},
+  setSubmergedMaterial(body,{uniforms:{snailMotion:{value:this.motion},snailPose:{value:this.pose},snailShape:{value:this.shape},snailSkin:{value:new Vector4(kind==='nerite'?.35:.22,this.geo.footW,0,0)}},
    vertex:BODY_VERTEX,surface:BODY_SURFACE,light:snailScattering});
   this.materials.push(shell,body);
   this.shellMesh=new Mesh(this.geo.shell,shell);this.bodyMesh=new Mesh(this.geo.body,body);

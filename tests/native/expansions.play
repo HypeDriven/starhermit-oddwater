@@ -1,0 +1,48 @@
+# viewport 1440x900
+until 1200 ODDWATER
+frames 20
+click Feed
+frames 4
+expect Dinner is served
+click Side 45 L
+frames 6
+expect OBSERVATION
+click Main 180 L
+frames 6
+expect FRESHWATER
+key KeyJ 2
+frames 4
+expect THE KEEPER’S NOTEBOOK
+click Comfort
+frames 4
+expect Who is comfortable
+expect fine
+save expansions-comfort
+click Goals
+frames 4
+click Named weeks
+frames 4
+expect Heavy bioload
+save expansions-weeks
+click Habitat
+frames 4
+click Scape
+frames 4
+expect Movable hardscape
+click Add driftwood
+frames 4
+expect Driftwood placed
+save expansions-scape
+click Guide
+frames 4
+expect Colour washes
+click →
+frames 4
+expect Dwarf cichlid
+save expansions-guide
+key KeyJ 2
+frames 4
+click Meet the neighbours
+frames 4
+expect Dwarf cichlid
+save expansions-shop
