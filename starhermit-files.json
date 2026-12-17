@@ -157,7 +157,7 @@
     "favicon.svg": {"sha256": "5a39f8473e3c188345602a9197959efded6e1b9f0f97efdcb853910f25ba077b", "size": 606},
     "icon.png": {"sha256": "31b2ea560cc5bb0919349fc00380520ad2ce43a6ed144943108ab1b6a93da105", "size": 12492},
     "icon.png.ktx2": {"sha256": "d33b7a357865b52cf158753e72149d56800598e8c3075d7e92447d6b28ca94d6", "size": 87776},
-    "index.html": {"sha256": "93b62f41596a610532bc0f8f7afd0a9116e0216ab9fbe52240420bdd02080f96", "size": 1775},
+    "index.html": {"sha256": "c63a6b83b764223591e1fe5bc65e58eeaa1463a3849deda729cce75e32921b96", "size": 1775},
     "music/reverie.ogg": {"sha256": "6985bd5fef33e84e40e5368a47f951439a9ac6d4203f9a887f2fdafb1089d28d", "size": 1423444},
     "release-notes.md": {"sha256": "81fbd82fe1f732ccd93235daee8e6fcf92a64067b8855836b83e7c0bc0b61a33", "size": 2568},
     "sfx/aquarium.ogg": {"sha256": "aa66b8b8a10355846009d47394ab808b6c0636349191d7c6db2823ecb31be1be", "size": 190294},
@@ -191,7 +191,7 @@
     "src/water/caustics.ts": {"sha256": "9c8b7cf2ee0d7178e2a28e29d6593549d93b2f817e0d585f81909e7c0bfdf478", "size": 8011},
     "src/water/ocean-sim.ts": {"sha256": "2dca44851cf8c257799740d329dbd11bfe70651a0e673566adc4144b06100111", "size": 20970},
     "src/water/reflection.ts": {"sha256": "f4437225d4b14ad12c80c281195ba776635e825856ffaae98e80ab781b5ef1a3", "size": 4266},
-    "starhermit.txt": {"sha256": "bdf6491ee7f86379b33e6806aa4ce5c53a935d994e508442eb91cd409e0e1aee", "size": 1079},
+    "starhermit.txt": {"sha256": "1ea39138cbf61d786813f97e95b0b2822e07f7a06fc5700c5d7dee17eb167105", "size": 1079},
     "todo.md": {"sha256": "031fce47c67285fe2e7133fa602b5f865593ce162ed38294ed9224366b6885f1", "size": 3209}
   },
   "excluded": ["README.md", "art/", "assets/localization/common.json", "assets/strings.json", "coverart.png", "package.json", "publication.json", "spec.md", "tests/", "tools/", "tsconfig.json"],
